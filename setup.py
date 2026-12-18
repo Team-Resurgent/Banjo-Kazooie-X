@@ -397,11 +397,16 @@ def step_tools(jobs):
     say("configuring Torch with %s (its libraries are downloaded the first time)" % gen)
     # CMAKE_POLICY_VERSION_MINIMUM: CMake 4 (Visual Studio 2026's) refuses a project that says it works with CMake
     # older than 3.5, as one of Torch's libraries says; this is CMake's own way to build it anyway.
+    # FETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER: Torch's libraries always from the versions it names, never a copy
+    # found on the PC. Torch asks for zlib that way first, and on a PC with a zlib package CMake can find (vcpkg, an
+    # installed zlib, one another project's build registered) it took that one, never made its own zlibstatic, and
+    # stopped: 'add_library cannot create ALIAS target "ZLIB::ZLIB"'.
     # tries: CMake git-clones Torch's libraries here, and a connection dropped mid-clone fails the whole step; run again,
     # what was downloaded stays and the rest is fetched.
     run([cmake, "-S", TORCH_SRC, "-B", TOOLS_BUILD, "-G", gen, "-A", "x64",
-         "-DCMAKE_GENERATOR_INSTANCE=" + vs[0], "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", "-DCMAKE_BUILD_TYPE=Release"],
-        tries=3, again="a download of Torch's libraries failed (the connection dropped?): configuring again")
+         "-DCMAKE_GENERATOR_INSTANCE=" + vs[0], "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", "-DCMAKE_BUILD_TYPE=Release",
+         "-DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER"],
+        tries=3, again="configuring Torch failed (the error above): trying again, in case a download dropped")
     say("building it")
     run([cmake, "--build", TOOLS_BUILD, "--config", "Release", "--parallel", str(jobs), "--target", "torch"])
     if not os.path.isfile(TORCH_EXE):
